@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blade Battle Pro</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --accent: #f59e0b;
+            --bg: #020617;
+            --panel: #1e293b;
+            --text: #f8fafc;
+            --danger: #ef4444;
+            --success: #10b981;
+            --ability: #a855f7;
+            --wind: rgba(200, 230, 255, 0.6);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #game-canvas {
+            background: #020617;
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .screen {
+            background: rgba(30, 41, 59, 0.95);
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8), inset 0 0 0 1px rgba(255,255,255,0.1);
+            pointer-events: auto;
+            max-width: 900px;
+            width: 95%;
+            backdrop-filter: blur(20px);
+        }
+
+        .hidden { display: none !important; }
+
+        .lab-layout {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 24px;
+            margin: 20px 0;
+        }
+
+        .custom-panel {
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .input-group label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            color: var(--accent);
+            font-weight: 800;
+        }
+
+        select, input[type="color"] {
+            width: 100%;
+            padding: 10px;
+            background: #0f172a;
+            color: white;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        input[type="color"] { height: 40px; padding: 2px; }
+
+        .stat-card {
+            background: #0f172a;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .stat-line { margin-bottom: 16px; }
+        .stat-label { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 4px; font-weight: bold; }
+        .stat-detail { font-size: 0.65rem; color: #94a3b8; margin-bottom: 4px; font-family: monospace; }
+        .stat-bar { height: 8px; background: #334155; border-radius: 4px; overflow: hidden; }
+        .stat-fill { height: 100%; width: 0%; transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+        button.primary-btn {
+            background: linear-gradient(to bottom, var(--primary), #2563eb);
+            color: white;
+            border: none;
+            padding: 16px;
+            font-size: 1.2rem;
+            border-radius: 12px;
+            cursor: pointer;
+            width: 100%;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            box-shadow: 0 4px 0 #1d4ed8;
+            transition: all 0.1s;
+        }
+
+        button.primary-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #1d4ed8; }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            width: calc(100% - 40px);
+            display: flex;
+            justify-content: space-between;
+            padding: 0 20px;
+        }
+
+        .player-hud {
+            width: 320px;
+            background: rgba(15, 23, 42, 0.8);
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .spin-meter { height: 12px; background: #334155; border-radius: 6px; overflow: hidden; margin: 8px 0; border: 1px solid #000; }
+        .spin-fill { height: 100%; width: 100%; background: var(--success); transition: width 0.2s linear; }
+
+        #ability-bar {
+            position: absolute;
+            bottom: 40px;
+            display: flex;
+            gap: 12px;
+        }
+
+        .ability {
+            width: 120px;
+            height: 110px;
+            background: #1e293b;
+            border: 2px solid #334155;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .ability.ready { border-color: var(--ability); box-shadow: 0 0 15px rgba(168, 85, 247, 0.3); }
+        .ability-cd { position: absolute; bottom: 0; left: 0; width: 100%; background: rgba(0,0,0,0.6); height: 100%; z-index: 1; pointer-events: none; }
+        .ability-text { z-index: 3; font-size: 0.55rem; font-weight: 800; text-align: center; margin-top: 5px; padding: 0 5px; }
+        .ability-key { z-index: 3; font-size: 1.4rem; font-weight: 900; }
+        .ability-timer { z-index: 3; font-size: 0.8rem; font-family: monospace; font-weight: bold; color: var(--accent); }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+
+    <div id="ui-layer">
+        <div id="lab-screen" class="screen">
+            <h1 style="margin: 0; color: var(--primary); letter-spacing: 4px;">BLADE LAB V3.8</h1>
+            <div class="lab-layout">
+                <div class="custom-panel">
+                    <div class="input-group">
+                        <label>Base Layer (Body)</label>
+                        <select id="sel-layer" onchange="updateStats()"></select>
+                    </div>
+                    <div class="input-group">
+                        <label>Bit Chip (Center)</label>
+                        <select id="sel-core" onchange="updateStats()"></select>
+                    </div>
+                    <div class="input-group">
+                        <label>Performance Tip</label>
+                        <select id="sel-tip" onchange="updateStats()"></select>
+                    </div>
+                    <div class="input-group">
+                        <label>Primary Color</label>
+                        <input type="color" id="col-primary" value="#3b82f6" onchange="updateStats()">
+                    </div>
+                    <div class="input-group">
+                        <label>Accent Color</label>
+                        <input type="color" id="col-detail" value="#f59e0b" onchange="updateStats()">
+                    </div>
+                    <div class="input-group">
+                        <label>Challenge Rival</label>
+                        <select id="sel-rival"></select>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-line">
+                        <div class="stat-label"><span>ATTACK</span><span id="txt-atk">0</span></div>
+                        <div id="det-atk" class="stat-detail">Layer(0) + Core(0) + Tip(0)</div>
+                        <div class="stat-bar"><div id="bar-atk" class="stat-fill" style="background:var(--danger)"></div></div>
+                    </div>
+                    <div class="stat-line">
+                        <div class="stat-label"><span>DEFENSE</span><span id="txt-def">0</span></div>
+                        <div id="det-def" class="stat-detail">Layer(0) + Core(0) + Tip(0)</div>
+                        <div class="stat-bar"><div id="bar-def" class="stat-fill" style="background:var(--primary)"></div></div>
+                    </div>
+                    <div class="stat-line">
+                        <div class="stat-label"><span>STAMINA</span><span id="txt-sta">0</span></div>
+                        <div id="det-sta" class="stat-detail">Layer(0) + Core(0) + Tip(0)</div>
+                        <div class="stat-bar"><div id="bar-sta" class="stat-fill" style="background:var(--success)"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="primary-btn" onclick="startBattle()">Launch Blade</button>
+        </div>
+
+        <div id="hud" class="hidden">
+            <div class="player-hud">
+                <div style="display:flex; justify-content:space-between; font-weight:900; font-size:0.8rem;">
+                    <span>PLAYER UNIT</span> <span id="p-spin-txt">100%</span>
+                </div>
+                <div class="spin-meter"><div id="p-spin-bar" class="spin-fill"></div></div>
+                <div style="font-size: 0.7rem; color: var(--accent); font-weight: 800;" id="p-mode-txt">MODE: GUARD</div>
+            </div>
+            <div class="player-hud" style="text-align:right;">
+                <div style="display:flex; justify-content:space-between; font-weight:900; font-size:0.8rem;">
+                    <span id="e-spin-txt">100%</span> <span id="e-name-txt">RIVAL</span>
+                </div>
+                <div class="spin-meter"><div id="e-spin-bar" class="spin-fill" style="background:var(--danger)"></div></div>
+                <div style="font-size: 0.7rem; color: var(--danger); font-weight: 800;" id="e-mode-txt">MODE: ATTACK</div>
+            </div>
+        </div>
+
+        <div id="ability-bar" class="hidden">
+            <div id="ab-1" class="ability" onclick="useAbility(0)">
+                <div class="ability-key">1</div>
+                <div class="ability-timer" id="timer-1">0s</div>
+                <div class="ability-text">WALL OF WIND</div>
+                <div class="ability-cd"></div>
+            </div>
+            <div id="ab-2" class="ability" onclick="useAbility(1)">
+                <div class="ability-key">2</div>
+                <div class="ability-timer" id="timer-2">0s</div>
+                <div class="ability-text">UNFORGIVING RAGE</div>
+                <div class="ability-cd"></div>
+            </div>
+            <div id="ab-3" class="ability" onclick="useAbility(2)">
+                <div class="ability-key">3</div>
+                <div class="ability-timer" id="timer-3">0s</div>
+                <div class="ability-text">DODGING FURY</div>
+                <div class="ability-cd"></div>
+            </div>
+        </div>
+
+        <div id="result-screen" class="screen hidden" style="text-align:center;">
+            <h1 id="res-title" style="font-size: 3rem;">VICTORY</h1>
+            <p id="res-msg"></p>
+            <button class="primary-btn" onclick="location.reload()">Return to Lab</button>
+        </div>
+    </div>
+
+<script>
+/**
+ * Configuration & Data
+ */
+const LAYERS = {
+    striker: { name: "Striker", atk: 12, def: 3, sta: 5 },
+    paladin: { name: "Paladin", atk: 4, def: 13, sta: 3 },
+    endurance: { name: "Endurance", atk: 5, def: 5, sta: 10 }
+};
+
+const CORES = {
+    heavy: { name: "Iron Core", atk: 2, def: 2, sta: -1 },
+    light: { name: "Aero Chip", atk: 1, def: -1, sta: 3 },
+    power: { name: "Pulse Core", atk: 3, def: 0, sta: 0 }
+};
+
+const TIPS = {
+    rubber: { name: "Rubber Flat", atk: 4, def: -2, sta: 1 },
+    ball: { name: "Wide Ball", atk: 1, def: 2, sta: 2 },
+    bearing: { name: "Bearing", atk: -2, def: 1, sta: 6 }
+};
+
+const RIVALS = [
+    { name: "Cobalt Drake", layer: "striker", core: "power", tip: "rubber", c1: "#1e3a8a", c2: "#60a5fa" },
+    { name: "Jade Shield", layer: "paladin", core: "heavy", tip: "ball", c1: "#065f46", c2: "#34d399" },
+    { name: "Solar Flare", layer: "endurance", core: "light", tip: "bearing", c1: "#9a3412", c2: "#fbbf24" }
+];
+
+const ARENA_RADIUS = 350;
+const PHYSICS = {
+    friction: 0.992,
+    edgeBuffer: 60,
+    drivePower: 0.28,
+    gravity: 0.05,
+    hitRepulsion: 0.85,
+    spinDecay: 0.12
+};
+
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+let player, enemy, sparks = [], gameState = 'LAB';
+let lastTime = performance.now();
+
+let abilities = [
+    { name: "Wall Of Wind", cd: 12, timer: 0, duration: 4, active: 0 },
+    { name: "Unforgiving Rage", cd: 15, timer: 0, duration: 6, active: 0 },
+    { name: "Dodging Fury", cd: 20, timer: 0, duration: 6, active: 0 }
+];
+
+function init() {
+    window.addEventListener('resize', resize);
+    resize();
+
+    const sL = document.getElementById('sel-layer');
+    for (let k in LAYERS) {
+        const p = LAYERS[k];
+        sL.innerHTML += `<option value="${k}">${p.name} (ATK:${p.atk} DEF:${p.def} STA:${p.sta})</option>`;
+    }
+    
+    const sC = document.getElementById('sel-core');
+    for (let k in CORES) {
+        const p = CORES[k];
+        sC.innerHTML += `<option value="${k}">${p.name} (ATK:${p.atk} DEF:${p.def} STA:${p.sta})</option>`;
+    }
+    
+    const sT = document.getElementById('sel-tip');
+    for (let k in TIPS) {
+        const p = TIPS[k];
+        sT.innerHTML += `<option value="${k}">${p.name} (ATK:${p.atk} DEF:${p.def} STA:${p.sta})</option>`;
+    }
+    
+    const sR = document.getElementById('sel-rival');
+    RIVALS.forEach((r, i) => sR.innerHTML += `<option value="${i}">${r.name}</option>`);
+
+    canvas.addEventListener('contextmenu', e => { 
+        e.preventDefault(); 
+        if (player && abilities.every(a => a.active <= 0)) player.toggleMode(); 
+    });
+    canvas.addEventListener('mousedown', e => { 
+        if (e.button === 0 && player && abilities.every(a => a.active <= 0)) player.setTarget(e.clientX, e.clientY); 
+    });
+    window.addEventListener('keydown', e => {
+        if (gameState !== 'BATTLE') return;
+        if (e.key === '1') useAbility(0);
+        if (e.key === '2') useAbility(1);
+        if (e.key === '3') useAbility(2);
+    });
+
+    updateStats();
+}
+
+function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+
+function updateStats() {
+    const layerKey = document.getElementById('sel-layer').value;
+    const coreKey = document.getElementById('sel-core').value;
+    const tipKey = document.getElementById('sel-tip').value;
+    
+    const l = LAYERS[layerKey] || {atk:0, def:0, sta:0};
+    const c = CORES[coreKey] || {atk:0, def:0, sta:0};
+    const t = TIPS[tipKey] || {atk:0, def:0, sta:0};
+    
+    const stats = {
+        atk: l.atk + c.atk + t.atk,
+        def: l.def + c.def + t.def,
+        sta: l.sta + c.sta + t.sta
+    };
+
+    document.getElementById('txt-atk').innerText = stats.atk;
+    document.getElementById('txt-def').innerText = stats.def;
+    document.getElementById('txt-sta').innerText = stats.sta;
+
+    document.getElementById('det-atk').innerText = `L(${l.atk}) + C(${c.atk}) + T(${t.atk})`;
+    document.getElementById('det-def').innerText = `L(${l.def}) + C(${c.def}) + T(${t.def})`;
+    document.getElementById('det-sta').innerText = `L(${l.sta}) + C(${c.sta}) + T(${t.sta})`;
+    
+    document.getElementById('bar-atk').style.width = Math.min(100, Math.max(5, (stats.atk / 25 * 100))) + '%';
+    document.getElementById('bar-def').style.width = Math.min(100, Math.max(5, (stats.def / 25 * 100))) + '%';
+    document.getElementById('bar-sta').style.width = Math.min(100, Math.max(5, (stats.sta / 25 * 100))) + '%';
+}
+
+function useAbility(idx) {
+    const a = abilities[idx];
+    if (a.timer < a.cd) return;
+    
+    abilities.forEach((other, i) => {
+        if (i !== idx) {
+            other.timer = Math.max(0, other.timer - 10);
+        }
+    });
+
+    a.timer = 0;
+    a.active = a.duration; 
+    
+    if (idx === 0) {
+        player.mode = 'GUARD';
+    } else if (idx === 1) {
+        player.mode = 'ATTACK';
+    } else if (idx === 2) {
+        player.mode = 'DRIVE'; 
+    }
+}
+
+class Blade {
+    constructor(x, y, config, isPlayer) {
+        this.x = x; this.y = y;
+        this.vx = 0; this.vy = 0;
+        this.isPlayer = isPlayer;
+        this.config = config;
+        
+        const l = LAYERS[config.layer];
+        const c = CORES[config.core];
+        const t = TIPS[config.tip];
+        this.stats = { 
+            atk: l.atk + c.atk + t.atk, 
+            def: l.def + c.def + t.def, 
+            sta: l.sta + c.sta + t.sta 
+        };
+        
+        this.radius = 28;
+        this.mass = 2 + (this.stats.def * 0.2); 
+        this.maxSpin = 8000 + (this.stats.sta * 1200);
+        this.spin = this.maxSpin;
+        this.rotation = 0;
+        this.mode = 'ATTACK';
+        this.target = null;
+        this.aiTimer = 0;
+        this.windRotation = 0;
+        this.history = []; 
+    }
+
+    toggleMode() {
+        this.mode = this.mode === 'ATTACK' ? 'GUARD' : 'ATTACK';
+        this.target = null;
+    }
+
+    setTarget(x, y) {
+        this.target = { x, y };
+        this.mode = 'DRIVE';
+    }
+
+    update(rival, dt) {
+        if (gameState !== 'BATTLE') return;
+
+        this.history.push({x: this.x, y: this.y});
+        if (this.history.length > 10) this.history.shift();
+
+        const cx = canvas.width/2, cy = canvas.height/2;
+        const dxCenter = this.x - cx, dyCenter = this.y - cy;
+        const distCenter = Math.sqrt(dxCenter*dxCenter + dyCenter*dyCenter);
+
+        const isWallActive = this.isPlayer && abilities[0].active > 0;
+        const isRageActive = this.isPlayer && abilities[1].active > 0;
+        const isFuryActive = this.isPlayer && abilities[2].active > 0;
+
+        if (!this.isPlayer) {
+            this.aiTimer -= dt;
+            if (this.aiTimer <= 0) {
+                const spinPct = this.spin / this.maxSpin;
+                this.mode = (spinPct < 0.4 || Math.random() < 0.3) ? 'GUARD' : 'ATTACK';
+                this.aiTimer = 1.5 + Math.random() * 2;
+            }
+        }
+
+        let fx = 0, fy = 0;
+        let effectivePower = PHYSICS.drivePower;
+        
+        if (isRageActive) effectivePower *= 1.5;
+        if (isFuryActive) effectivePower *= 1.8;
+
+        if (isWallActive) this.mode = 'GUARD';
+        if (isRageActive) this.mode = 'ATTACK';
+
+        // TARGETING LOGIC
+        if (isFuryActive) {
+            const dxRival = rival.x - this.x;
+            const dyRival = rival.y - this.y;
+            const distRival = Math.sqrt(dxRival * dxRival + dyRival * dyRival);
+            
+            if (distRival < 180) {
+                fx = -dxRival * 8; 
+                fy = -dyRival * 8;
+            } else {
+                fx = (cx - this.x) * 0.5;
+                fy = (cy - this.y) * 0.5;
+            }
+        } else if (isRageActive) {
+            // UNFORGIVING RAGE: Highly focused tracking
+            fx = (rival.x - this.x);
+            fy = (rival.y - this.y);
+            // Increase pursuit intensity specifically for rage
+            effectivePower *= 1.8; 
+            // Dampen side wobble
+            this.vx *= 0.95; 
+            this.vy *= 0.95;
+        } else if (this.mode === 'ATTACK') {
+            fx = (rival.x - this.x);
+            fy = (rival.y - this.y);
+        } else if (this.mode === 'GUARD') {
+            if (distCenter > 10) {
+                fx = (cx - this.x);
+                fy = (cy - this.y);
+            } else {
+                this.vx *= 0.8; this.vy *= 0.8;
+            }
+        } else if (this.mode === 'DRIVE' && this.target) {
+            fx = (this.target.x - this.x);
+            fy = (this.target.y - this.y);
+            const tDist = Math.sqrt(fx*fx + fy*fy);
+            if (tDist < 10) {
+                this.target = null;
+                this.mode = 'ATTACK';
+            }
+        }
+
+        const mag = Math.sqrt(fx*fx + fy*fy);
+        if (mag > 0.1) {
+            const powerScale = isFuryActive ? 2.5 : 1.0;
+            this.vx += (fx/mag) * effectivePower * powerScale;
+            this.vy += (fy/mag) * effectivePower * powerScale;
+        }
+
+        this.vx *= PHYSICS.friction;
+        this.vy *= PHYSICS.friction;
+
+        if (isWallActive && distCenter < 15) {
+            this.vx *= 0.5; this.vy *= 0.5;
+            this.x = cx; this.y = cy;
+        } else {
+            this.x += this.vx; this.y += this.vy;
+        }
+        
+        const speed = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+        const decay = PHYSICS.spinDecay * (1.3 - this.stats.sta/20) * 60 * dt;
+        this.spin -= decay + (speed * 0.02);
+        this.rotation += (this.spin / this.maxSpin) * 0.45;
+        this.windRotation += 0.2;
+
+        const finalDist = Math.sqrt(Math.pow(this.x-cx, 2) + Math.pow(this.y-cy, 2));
+        if (finalDist + this.radius > ARENA_RADIUS) {
+            const nx = (this.x-cx)/finalDist, ny = (this.y-cy)/finalDist;
+            this.x = cx + nx * (ARENA_RADIUS - this.radius);
+            this.y = cy + ny * (ARENA_RADIUS - this.radius);
+            const dot = this.vx * nx + this.vy * ny;
+            if (dot > 0) {
+                this.vx -= 1.4 * dot * nx;
+                this.vy -= 1.4 * dot * ny;
+            }
+            this.spin -= 15;
+        }
+    }
+
+    draw() {
+        if (this.history.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(this.history[0].x, this.history[0].y);
+            for (let i = 1; i < this.history.length; i++) {
+                ctx.lineTo(this.history[i].x, this.history[i].y);
+            }
+            ctx.strokeStyle = this.config.c2;
+            ctx.lineWidth = 4;
+            ctx.lineCap = 'round';
+            ctx.globalAlpha = 0.2;
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+        }
+
+        ctx.save();
+        ctx.translate(this.x, this.y);
+
+        const isFuryActive = this.isPlayer && abilities[2].active > 0;
+        const isWallActive = this.isPlayer && abilities[0].active > 0;
+        const isRageActive = this.isPlayer && abilities[1].active > 0;
+
+        if (isFuryActive) {
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius + 20, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.4)';
+            ctx.setLineDash([5, 5]);
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        if (isRageActive) {
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius + 10 + Math.sin(Date.now()*0.01)*5, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.6)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        if (isWallActive) {
+            ctx.save();
+            ctx.rotate(this.windRotation);
+            ctx.beginPath();
+            ctx.arc(0, 0, this.radius + 15, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(150, 220, 255, 0.8)';
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        const glowColor = isFuryActive ? '59, 130, 246' : (isRageActive ? '239, 68, 68' : (isWallActive ? '150, 220, 255' : ''));
+        if (glowColor) {
+            const grad = ctx.createRadialGradient(0,0,0,0,0,this.radius+20);
+            grad.addColorStop(0, `rgba(${glowColor}, 0.3)`);
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(-40, -40, 80, 80);
+        }
+
+        ctx.rotate(this.rotation);
+
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#2d3436';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius - 4, 0, Math.PI * 2);
+        ctx.fillStyle = this.config.c1;
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+        ctx.lineWidth = 2;
+        for(let i=0; i<4; i++) {
+            ctx.rotate(Math.PI/2);
+            ctx.beginPath();
+            ctx.moveTo(8, 0);
+            ctx.lineTo(this.radius-5, 0);
+            ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+        ctx.strokeStyle = this.config.c2;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.restore();
+    }
+}
+
+function resolveCollision(b1, b2) {
+    const dx = b2.x - b1.x, dy = b2.y - b1.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const minDist = b1.radius + b2.radius;
+
+    if (dist < minDist) {
+        const nx = dx/dist, ny = dy/dist;
+        
+        const b1Fury = b1.isPlayer && abilities[2].active > 0;
+        const b1Rage = b1.isPlayer && abilities[1].active > 0;
+        
+        const overlap = (minDist - dist);
+        const b1Wall = b1.isPlayer && abilities[0].active > 0;
+        
+        if (!b1Wall) {
+            b1.x -= nx * overlap * 0.5; b1.y -= ny * overlap * 0.5;
+        }
+        b2.x += nx * overlap * 0.5; b2.y += ny * overlap * 0.5;
+
+        const rvx = b2.vx - b1.vx, rvy = b2.vy - b1.vy;
+        const vn = rvx * nx + rvy * ny;
+        if (vn > 0) return;
+
+        const b1Atk = b1Rage ? b1.stats.atk * 1.5 : b1.stats.atk;
+
+        const b1ForceMod = (1 + (b1Atk / (b2.stats.def + 10))) * (b1.mode === 'ATTACK' ? 1.2 : 1.0);
+        const b2ForceMod = (1 + (b2.stats.atk / (b1.stats.def + 10))) * (b2.mode === 'ATTACK' ? 1.2 : 1.0);
+
+        let m1 = (b1.mode === 'GUARD' ? b1.mass * 2 : b1.mass);
+        let m2 = (b2.mode === 'GUARD' ? b2.mass * 2 : b2.mass);
+        if (b1Wall) m1 = 1000; 
+        
+        let j = -PHYSICS.hitRepulsion * vn;
+        if (b1Fury) j *= 2; 
+        if (b1Rage) j *= 1.2; 
+        
+        j /= (1/m1 + 1/m2);
+
+        if (!b1Wall) {
+            const p1Knock = (j * b2ForceMod);
+            b1.vx -= (1/m1) * p1Knock * nx; 
+            b1.vy -= (1/m1) * p1Knock * ny;
+        }
+
+        const p2Knock = (j * b1ForceMod);
+        b2.vx += (1/m2) * p2Knock * nx; 
+        b2.vy += (1/m2) * p2Knock * ny;
+
+        const impactForce = Math.abs(j);
+        b1.spin -= (b1Fury ? 5 : 10) + (impactForce * b2.stats.atk) / (b1.stats.def + 10);
+        b2.spin -= 10 + (impactForce * b1Atk) / (b2.stats.def + 10);
+
+        const contactX = b1.x + nx * b1.radius;
+        const contactY = b1.y + ny * b1.radius;
+        for(let i=0; i<20; i++) {
+            const angle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2;
+            const speed = 4 + Math.random() * 8;
+            sparks.push({
+                x: contactX, y: contactY,
+                vx: Math.cos(angle) * speed * (i % 2 === 0 ? 1 : -1), 
+                vy: Math.sin(angle) * speed * (i % 2 === 0 ? 1 : -1),
+                l: 1.0, 
+                c: b1Rage ? '#ef4444' : (b1Fury ? '#3b82f6' : '#ff9800')
+            });
+        }
+    }
+}
+
+function startBattle() {
+    const pConf = {
+        layer: document.getElementById('sel-layer').value,
+        core: document.getElementById('sel-core').value,
+        tip: document.getElementById('sel-tip').value,
+        c1: document.getElementById('col-primary').value,
+        c2: document.getElementById('col-detail').value
+    };
+    const rIdx = document.getElementById('sel-rival').value;
+    const rData = RIVALS[rIdx];
+    const eConf = { layer: rData.layer, core: rData.core, tip: rData.tip, c1: rData.c1, c2: rData.c2 };
+
+    const cx = canvas.width/2, cy = canvas.height/2;
+    player = new Blade(cx - 180, cy, pConf, true);
+    enemy = new Blade(cx + 180, cy, eConf, false);
+    
+    abilities.forEach(a => { a.timer = 0; a.active = 0; });
+
+    document.getElementById('e-name-txt').innerText = rData.name;
+    document.getElementById('lab-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    document.getElementById('ability-bar').classList.remove('hidden');
+    
+    gameState = 'BATTLE';
+    lastTime = performance.now();
+    requestAnimationFrame(loop);
+}
+
+function drawStadium(cx, cy) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, ARENA_RADIUS + 30, 0, Math.PI*2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 40;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, ARENA_RADIUS + 15, 0, Math.PI*2);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    const arenaGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, ARENA_RADIUS);
+    arenaGrad.addColorStop(0, '#1e293b');
+    arenaGrad.addColorStop(0.7, '#0f172a');
+    arenaGrad.addColorStop(1, '#020617');
+    ctx.beginPath();
+    ctx.arc(cx, cy, ARENA_RADIUS, 0, Math.PI*2);
+    ctx.fillStyle = arenaGrad;
+    ctx.fill();
+
+    // Red Detail Inner Ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, ARENA_RADIUS * 0.45, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.15)';
+    ctx.lineWidth = 15;
+    ctx.stroke();
+    
+    ctx.beginPath();
+    ctx.arc(cx, cy, ARENA_RADIUS * 0.45, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - ARENA_RADIUS, cy); ctx.lineTo(cx + ARENA_RADIUS, cy);
+    ctx.moveTo(cx, cy - ARENA_RADIUS); ctx.lineTo(cx, cy + ARENA_RADIUS);
+    ctx.stroke();
+}
+
+function loop(now) {
+    const dt = (now - lastTime) / 1000;
+    lastTime = now;
+
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    const cx = canvas.width/2, cy = canvas.height/2;
+
+    drawStadium(cx, cy);
+
+    if (gameState === 'BATTLE') {
+        player.update(enemy, dt);
+        enemy.update(player, dt);
+        resolveCollision(player, enemy);
+
+        abilities.forEach((a, i) => {
+            if (a.active > 0) a.active -= dt;
+            else a.timer = Math.min(a.cd, a.timer + dt);
+
+            const el = document.getElementById(`ab-${i+1}`);
+            const timerEl = document.getElementById(`timer-${i+1}`);
+            const cdOverlay = el.querySelector('.ability-cd');
+            const progress = a.active > 0 ? (a.active / a.duration) : (a.timer / a.cd);
+            
+            if (a.active > 0) {
+                cdOverlay.style.height = '0%';
+                el.style.background = 'var(--ability)';
+                timerEl.innerText = "ACTIVE";
+            } else {
+                cdOverlay.style.height = (1 - progress) * 100 + '%';
+                el.style.background = '';
+                timerEl.innerText = a.timer >= a.cd ? "READY" : Math.ceil(a.cd - a.timer) + "s";
+            }
+        });
+
+        const pPct = Math.max(0, player.spin / player.maxSpin * 100);
+        const ePct = Math.max(0, enemy.spin / enemy.maxSpin * 100);
+        document.getElementById('p-spin-bar').style.width = pPct + '%';
+        document.getElementById('e-spin-bar').style.width = ePct + '%';
+        document.getElementById('p-spin-txt').innerText = Math.floor(pPct) + '%';
+        document.getElementById('e-spin-txt').innerText = Math.floor(ePct) + '%';
+        document.getElementById('p-mode-txt').innerText = `MODE: ${player.mode}`;
+
+        if (player.spin <= 0 || enemy.spin <= 0) {
+            gameState = 'END';
+            const win = player.spin > 0;
+            document.getElementById('result-screen').classList.remove('hidden');
+            document.getElementById('res-title').innerText = win ? "VICTORY" : "DEFEAT";
+            document.getElementById('res-title').style.color = win ? 'var(--success)' : 'var(--danger)';
+        }
+    }
+
+    if (player) player.draw();
+    if (enemy) enemy.draw();
+
+    for(let i=sparks.length-1; i>=0; i--) {
+        const s = sparks[i]; s.x += s.vx; s.y += s.vy; s.l -= 0.04;
+        ctx.fillStyle = s.c; ctx.globalAlpha = Math.max(0, s.l);
+        ctx.fillRect(s.x, s.y, 3, 3);
+        if (s.l <= 0) sparks.splice(i, 1);
+    }
+    ctx.globalAlpha = 1.0;
+    requestAnimationFrame(loop);
+}
+
+init();
+</script>
+</body>
+</html>
